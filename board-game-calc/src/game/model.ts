@@ -1,7 +1,15 @@
 export type Player = { name: string; color: string };
 export type Resource = { name: string; initial: number };
 // Prices follow kinds in order. The first kind is the plot, null omits a building.
-export type Land = { name: string; prices: (number | null)[] };
+export type Land = {
+  name: string;
+  prices: (number | null)[];
+  special?: 'island' | 'welfare' | 'space';
+  fees?: number[];
+  // Combined toll for two units of the first building kind (별장).
+  pairFee?: number;
+  spaceFee?: number;
+};
 export type Rules = {
   resources: Resource[];
   kinds: string[];
@@ -18,6 +26,8 @@ export type Item = {
   parent?: string;
   value: number;
   fee: number;
+  pairFee?: number;
+  spaceFee?: number;
 };
 export type Action =
   | { type: 'turn' | 'end' }
@@ -25,6 +35,7 @@ export type Action =
   | { type: 'rent'; plotId: string; amount: number }
   | { type: 'price'; index: number; land: Land }
   | { type: 'visit'; index: number }
+  | { type: 'contribute'; player: number; amount: number }
   | { type: 'buy'; index: number; kind: number; id: string }
   | { type: 'resource'; resource: Resource }
   | { type: 'kind'; name: string }
@@ -52,6 +63,7 @@ export type Game = Setup & {
   setup: Setup;
   turn: number;
   balances: number[][];
+  fund: number;
   positions: (number | null)[];
   items: Item[];
   ended: boolean;
@@ -67,6 +79,29 @@ export const colors = [
   '#709548',
   '#A16A4A',
 ];
+// 부루마불 주요 카드 · amounts in thousands, ordered 토지 / 별장 / 빌딩 / 호텔.
+type Rates = [number, number, number, number];
+function city(name: string, prices: Rates, fees: Rates, pair: number): Land {
+  return {
+    name,
+    prices: prices.map((v) => v * 1000),
+    fees: fees.map((v) => v * 1000),
+    pairFee: pair * 1000,
+  };
+}
+function fixedSite(name: string, price: number, fee: number): Land {
+  return {
+    name,
+    prices: [price * 1000, null, null, null],
+    fees: [fee * 1000, 0, 0, 0],
+  };
+}
+function specialSite(
+  name: string,
+  special: NonNullable<Land['special']>,
+): Land {
+  return { name, special, prices: [null, null, null, null] };
+}
 export const presets: {
   title: string;
   hint: string;
@@ -87,18 +122,43 @@ export const presets: {
       resources: [{ name: '현금', initial: 2000000 }],
       kinds: ['토지', '별장', '빌딩', '호텔'],
       lands: [
-        { name: '서울', prices: [500000, 100000, 200000, 300000] },
-        { name: '부산', prices: [300000, 80000, 160000, 240000] },
-        { name: '제주', prices: [200000, 50000, 100000, 150000] },
-        { name: '타이베이', prices: [50000, 20000, 40000, 60000] },
-        { name: '방콕', prices: [100000, 30000, 60000, 90000] },
-        { name: '싱가포르', prices: [150000, 50000, 100000, 150000] },
-        { name: '도쿄', prices: [250000, 70000, 140000, 210000] },
-        { name: '시드니', prices: [200000, 60000, 120000, 180000] },
-        { name: '로마', prices: [240000, 70000, 140000, 210000] },
-        { name: '파리', prices: [320000, 80000, 160000, 240000] },
-        { name: '런던', prices: [350000, 90000, 180000, 270000] },
-        { name: '뉴욕', prices: [400000, 100000, 200000, 300000] },
+        city('타이베이', [50, 50, 150, 250], [2, 10, 90, 250], 30),
+        city('베이징', [80, 50, 150, 250], [4, 20, 180, 450], 60),
+        city('마닐라', [80, 50, 150, 250], [4, 20, 180, 450], 60),
+        fixedSite('제주도', 200, 300),
+        city('싱가포르', [100, 50, 150, 250], [6, 30, 270, 550], 90),
+        city('카이로', [100, 50, 150, 250], [6, 30, 270, 550], 90),
+        city('이스탄불', [120, 50, 150, 250], [8, 40, 300, 600], 100),
+        specialSite('무인도', 'island'),
+        city('아테네', [140, 100, 300, 500], [10, 50, 450, 750], 150),
+        city('코펜하겐', [160, 100, 300, 500], [12, 60, 500, 900], 180),
+        city('스톡홀름', [160, 100, 300, 500], [12, 60, 500, 900], 180),
+        fixedSite('✈ 콩코드 여객기', 200, 300),
+        city('베른', [180, 100, 300, 500], [14, 70, 550, 950], 200),
+        city('베를린', [180, 100, 300, 500], [14, 70, 550, 950], 200),
+        city('오타와', [200, 100, 300, 500], [16, 80, 600, 1000], 220),
+        specialSite('사회복지기금 접수처', 'welfare'),
+        city(
+          '부에노스아이레스',
+          [220, 150, 400, 750],
+          [18, 90, 700, 1050],
+          250,
+        ),
+        city('상파울루', [240, 150, 450, 750], [20, 100, 750, 1100], 300),
+        city('시드니', [240, 150, 450, 750], [20, 100, 750, 1100], 300),
+        fixedSite('부산', 500, 600),
+        city('하와이', [260, 150, 450, 750], [22, 110, 800, 1150], 330),
+        city('리스본', [260, 150, 450, 750], [22, 110, 800, 1150], 330),
+        fixedSite('🚢 퀸 엘리자베스 호', 300, 250),
+        city('마드리드', [280, 150, 450, 750], [24, 120, 850, 1200], 360),
+        specialSite('우주여행', 'space'),
+        city('도쿄', [300, 200, 600, 1000], [26, 130, 900, 1270], 390),
+        { ...fixedSite('컬럼비아호', 450, 400), spaceFee: 200000 },
+        city('파리', [320, 200, 600, 1000], [28, 150, 1000, 1400], 450),
+        city('로마', [320, 200, 600, 1000], [28, 150, 1000, 1400], 450),
+        city('런던', [350, 200, 600, 1000], [35, 170, 1100, 1500], 500),
+        city('뉴욕', [350, 200, 600, 1000], [35, 170, 1100, 1500], 500),
+        fixedSite('서울', 1000, 2000),
       ],
       rank: -1,
     },
@@ -190,7 +250,19 @@ function quantity(value: number) {
 }
 function validateLands(lands: Land[], kinds: string[]) {
   unique(lands.map((land) => land.name));
-  for (const { prices } of lands) {
+  for (const { prices, fees, pairFee, spaceFee, special } of lands) {
+    if (special !== undefined) {
+      check(
+        ['island', 'welfare', 'space'].includes(special) &&
+          prices.length === kinds.length &&
+          prices.every((v) => v === null) &&
+          fees === undefined &&
+          pairFee === undefined &&
+          spaceFee === undefined,
+        '특수 칸에는 구매가나 통행료를 설정할 수 없어요.',
+      );
+      continue;
+    }
     check(
       prices.length === kinds.length && prices[0] != null,
       '땅마다 토지 가격과 소유물 종류를 확인해 주세요.',
@@ -198,6 +270,18 @@ function validateLands(lands: Land[], kinds: string[]) {
     prices.forEach((price) => {
       if (price !== null) quantity(price);
     });
+    if (fees !== undefined) {
+      check(
+        Array.isArray(fees) && fees.length === prices.length,
+        '통행료 항목을 확인해 주세요.',
+      );
+      fees.forEach(quantity);
+    }
+    if (pairFee !== undefined) {
+      check(prices[1] != null && fees, '두 채 통행료를 적용할 건물이 없어요.');
+      quantity(pairFee);
+    }
+    if (spaceFee !== undefined) quantity(spaceFee);
   }
 }
 function matchesPlot(g: Game, item: Item, land: Land) {
@@ -208,7 +292,17 @@ function matchesPlot(g: Game, item: Item, land: Land) {
   );
 }
 export function plotAt(g: Game, land: Land) {
+  if (land.special) return undefined;
   return g.items.find((item) => matchesPlot(g, item, land));
+}
+export function spaceTravel(g: Game) {
+  // The shuttle's fee identifies the deed even when its display name changes.
+  const shuttle = g.lands?.find((land) => land.spaceFee !== undefined);
+  const plot = shuttle && plotAt(g, shuttle);
+  if (!plot) return undefined;
+  const amount =
+    plot.owner === current(g) ? 0 : (plot.spaceFee ?? shuttle.spaceFee ?? 0);
+  return { owner: plot.owner, amount };
 }
 export function currentLocation(g: Game) {
   const index = g.positions[current(g)] ?? -1;
@@ -216,11 +310,31 @@ export function currentLocation(g: Game) {
   const plot = land && plotAt(g, land);
   return { index, land, plot };
 }
+export function buildingSites(g: Game) {
+  const owner = current(g);
+  return (g.lands ?? []).flatMap((land, index) => {
+    if (!land.prices.some((price, kind) => kind > 0 && price !== null))
+      return [];
+    const plot = plotAt(g, land);
+    return plot?.owner === owner ? [{ index, land, plot }] : [];
+  });
+}
 export function plotFee(g: Game, plot: Item) {
-  return g.items.reduce(
-    (total, item) => (item.parent === plot.id ? total + item.fee : total),
-    plot.fee,
-  );
+  let total = plot.fee;
+  let first: Item | undefined;
+  for (const item of g.items) {
+    if (item.parent !== plot.id) continue;
+    if (item.pairFee !== undefined) {
+      if (first) {
+        total += item.pairFee - first.fee;
+        first = undefined;
+        continue;
+      }
+      first = item;
+    }
+    total += item.fee;
+  }
+  return total;
 }
 export function isPlot(g: Game, item: Item) {
   return g.lands?.some((land) => matchesPlot(g, item, land));
@@ -252,6 +366,7 @@ export function createGame(
     updated,
     turn: 0,
     balances: players.map(() => resources.map((r) => r.initial)),
+    fund: 0,
     positions: players.map(() => null),
     items: [],
     ended: false,
@@ -293,6 +408,10 @@ function transact(game: Game, action: Action, time: number) {
   }
   function validateItem(item: Item) {
     check(g.kinds.includes(item.kind), '소유물 종류를 선택해 주세요.');
+    check(
+      !g.lands?.some((l) => l.special && matchesPlot(g, item, l)),
+      '특수 칸은 소유할 수 없어요.',
+    );
     unique([
       ...g.items
         .filter(
@@ -344,6 +463,10 @@ function transact(game: Game, action: Action, time: number) {
       const { index, land } = action;
       const lands = [...(g.lands ?? [])];
       check(
+        !land.special && !lands[index]?.special,
+        '특수 칸의 가격은 변경할 수 없어요.',
+      );
+      check(
         index === lands.length || lands[index]?.name === land.name,
         '진행 중인 게임에서는 기존 땅 이름을 바꿀 수 없어요.',
       );
@@ -353,20 +476,53 @@ function transact(game: Game, action: Action, time: number) {
       label = land.name + ' · 가격표 저장';
       break;
     }
+    case 'contribute': {
+      const { player: p, amount } = action;
+      check(
+        g.lands?.some((land) => land.special === 'welfare'),
+        '사회복지기금 접수처가 없어요.',
+      );
+      check(Number.isInteger(p) && g.players[p], '납부자를 선택해 주세요.');
+      quantity(amount);
+      check(amount > 0, '납부할 금액을 입력해 주세요.');
+      add(p, 0, -amount);
+      g.fund += amount;
+      quantity(g.fund);
+      label =
+        player(p) + ' · 사회복지기금 납부 · ' + res(0) + ' ' + fmt(amount);
+      break;
+    }
     case 'visit': {
       const land = g.lands?.[action.index];
       check(land, '목록에서 땅을 선택해 주세요.');
       const p = current(g);
+      if (land.special)
+        check(g.positions[p] !== action.index, '이미 도착한 칸이에요.');
       g.positions = [...g.positions];
       g.positions[p] = action.index;
       label = player(p) + ' · ' + land.name + ' 도착';
+      if (land.special === 'welfare') {
+        add(p, 0, g.fund);
+        label += ' · 기금 수령 ' + fmt(g.fund);
+        g.fund = 0;
+      }
+      if (land.special === 'space') {
+        const trip = spaceTravel(g);
+        if (trip?.amount) {
+          transfer(p, trip.owner, 0, trip.amount);
+          label +=
+            ' · ' + player(trip.owner) + '에게 ' + fmt(trip.amount) + ' 지급';
+        } else {
+          label += ' · 요금 없음';
+        }
+      }
       break;
     }
     case 'buy': {
       const { index, kind, id } = action;
       const p = current(g);
       const land = g.lands?.[index];
-      check(land && g.positions[p] === index, '현재 위치를 확인해 주세요.');
+      check(land, '목록에서 땅을 선택해 주세요.');
       const price = land.prices[kind];
       check(price != null && g.kinds[kind], '구매할 수 없는 항목이에요.');
       check(
@@ -376,6 +532,7 @@ function transact(game: Game, action: Action, time: number) {
       const plot = plotAt(g, land);
       let name = land.name;
       if (kind === 0) {
+        check(g.positions[p] === index, '현재 위치를 확인해 주세요.');
         check(!plot, '이미 소유자가 있는 땅이에요.');
       } else {
         check(plot?.owner === p, '본인 소유의 땅에만 건물을 지을 수 있어요.');
@@ -395,7 +552,13 @@ function transact(game: Game, action: Action, time: number) {
         kind: g.kinds[kind],
         name,
         value: price,
-        fee: 0,
+        fee: land.fees?.[kind] ?? 0,
+        ...(kind === 1 && land.pairFee !== undefined
+          ? { pairFee: land.pairFee }
+          : {}),
+        ...(kind === 0 && land.spaceFee !== undefined
+          ? { spaceFee: land.spaceFee }
+          : {}),
         parent: plot?.id,
       };
       validateItem(item);
@@ -433,6 +596,7 @@ function transact(game: Game, action: Action, time: number) {
           g.lands = g.lands.map((land) => ({
             ...land,
             prices: [...land.prices, null],
+            ...(land.fees && { fees: [...land.fees, 0] }),
           }));
         }
         label = '소유물 종류 추가 · ' + action.name;
@@ -503,6 +667,7 @@ function transact(game: Game, action: Action, time: number) {
           value: action.value,
           fee: action.fee,
         };
+        if (item.fee !== next.fee) delete next.pairFee;
         validateItem(next);
         g.items = g.items.map((i) => (i === item ? next : i));
         label =

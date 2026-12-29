@@ -35,10 +35,21 @@ export function templateData({
   };
   if (lands !== undefined) {
     if (!Array.isArray(lands)) throw Error('가격표를 확인해 주세요.');
-    clean.lands = lands.map(({ name, prices }) => {
-      if (!Array.isArray(prices)) throw Error('가격표를 확인해 주세요.');
-      return { name: nameOf(name, 20), prices: [...prices] };
-    });
+    clean.lands = lands.map(
+      ({ name, prices, fees, pairFee, spaceFee, special }) => {
+        if (!Array.isArray(prices)) throw Error('가격표를 확인해 주세요.');
+        if (fees !== undefined && !Array.isArray(fees))
+          throw Error('통행료를 확인해 주세요.');
+        return {
+          name: nameOf(name, 20),
+          prices: [...prices],
+          ...(special !== undefined && { special }),
+          ...(fees && { fees: [...fees] }),
+          ...(pairFee !== undefined && { pairFee }),
+          ...(spaceFee !== undefined && { spaceFee }),
+        };
+      },
+    );
   }
   validateRules(clean);
   return { title: title.trim(), playerCount, rules: clean };

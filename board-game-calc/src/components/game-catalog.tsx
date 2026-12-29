@@ -198,7 +198,9 @@ function ImportRules({
             <Hint>소유물 · {preview.rules.kinds.join(', ')}</Hint>
           )}
           {!!preview.rules.lands?.length && (
-            <Hint>가격표 · {preview.rules.lands.length}곳</Hint>
+            <Hint>
+              가격표 · {preview.rules.lands.filter((l) => !l.special).length}곳
+            </Hint>
           )}
           {!!preview.rules.notes && <T>{preview.rules.notes}</T>}
           <Btn

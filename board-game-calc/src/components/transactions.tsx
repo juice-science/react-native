@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { itemLabel } from './land-label';
 import { Amount, Btn, Chips, Field, Hint, Row, T, Tool, useColors } from './ui';
 import {
   type Action,
@@ -163,7 +164,14 @@ export function Adjust({
             <>
               <T bold>연결할 소유물</T>
               <Chips
-                options={['없음', ...roots.map((i) => i.kind + ' · ' + i.name)]}
+                options={[
+                  '없음',
+                  ...roots.map((i) => (
+                    <>
+                      {i.kind} · {itemLabel(g, i)}
+                    </>
+                  )),
+                ]}
                 selected={parent}
                 onChange={link}
               />

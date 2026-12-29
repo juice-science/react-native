@@ -156,8 +156,9 @@ test('이어하기에서 플레이어별 위치와 구매 내역 복원', async 
   fresh.getState().load();
   const restored = fresh.getState().games.find((v) => v.id === game.id);
   assert.deepEqual(restored.positions, [1, 2]);
-  assert.equal(restored.items[0].name, '부산');
-  assert.deepEqual(restored.balances, [[1700000], [2000000]]);
+  assert.equal(restored.items[0].name, '베이징');
+  assert.equal(restored.items[0].fee, 4000);
+  assert.deepEqual(restored.balances, [[1920000], [2000000]]);
   useLibrary.getState().remove(game.id);
 });
 

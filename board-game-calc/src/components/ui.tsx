@@ -222,7 +222,7 @@ export function Chips({
   selected,
   onChange,
 }: {
-  options: string[];
+  options: ReactNode[];
   selected: number;
   onChange: (n: number) => void;
 }) {
@@ -371,7 +371,7 @@ export function Sheet({
   close,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   close: () => void;
   children: ReactNode;
 }) {

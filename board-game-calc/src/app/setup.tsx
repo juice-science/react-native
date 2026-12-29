@@ -363,6 +363,8 @@ function SetupForm({
                     lands: lands.map((l) => ({
                       ...l,
                       prices: l.prices.filter((_, j) => j !== i),
+                      ...(l.fees && { fees: l.fees.filter((_, j) => j !== i) }),
+                      ...(i === 1 && { pairFee: undefined }),
                     })),
                   })
                 }
@@ -379,7 +381,11 @@ function SetupForm({
             update({
               ...rules,
               kinds: [...kinds, ''],
-              lands: lands.map((l) => ({ ...l, prices: [...l.prices, null] })),
+              lands: lands.map((l) => ({
+                ...l,
+                prices: [...l.prices, null],
+                ...(l.fees && { fees: [...l.fees, 0] }),
+              })),
             })
           }
         />
@@ -388,13 +394,11 @@ function SetupForm({
         (lands.length > 0 || presets[initial]?.rules.lands) && (
           <Card>
             <T bold size={17}>
-              땅별 가격표 · {lands.length}곳
+              땅별 가격표 · {lands.filter((l) => !l.special).length}곳
             </T>
             <Hint>
-              {presets[initial]?.rules.lands
-                ? '예시 가격입니다. 사용 중인 게임판에 맞춰 수정하세요. '
-                : ''}
-              첫 소유물({kinds[0] || '미정'})을 토지로 사용하고{' '}
+              사용 중인 게임판에 맞춰 구매가와 통행료를 수정할 수 있습니다. 첫
+              소유물({kinds[0] || '미정'})을 토지로 사용하고{' '}
               {resources[0].name || '첫 자원'}으로 결제합니다.
             </Hint>
             <Btn
