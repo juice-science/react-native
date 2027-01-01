@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import type { ImagePickerAsset } from 'expo-image-picker';
+import { CoverPicker } from '@/components/game-photos';
+import { ResourceInput } from '@/components/resource-input';
 import {
   colors,
   createGame,
   presets,
+  resourceLabel,
+  type Resource,
   type Rules,
   type Game,
   type Player,
@@ -68,7 +73,9 @@ function SetupForm({
   saved?: SavedTemplate;
   initial: number;
 }) {
-  const save = useLibrary((s) => s.save);
+  const startGame = useLibrary((s) => s.startGame);
+  const [cover, setCover] = useState<ImagePickerAsset>();
+  const [starting, setStarting] = useState(false);
   const saveTemplate = useLibrary((s) => s.saveTemplate);
   const c = useColors();
   const source = original
@@ -106,6 +113,12 @@ function SetupForm({
   );
   const { resources, kinds, rank, lands = [] } = rules;
   const [error, setError] = useState('');
+  function editResource(index: number, data: Partial<Resource>) {
+    update({
+      ...rules,
+      resources: resources.map((r, i) => (i === index ? { ...r, ...data } : r)),
+    });
+  }
   function editPlayer(index: number, data: Partial<Player>) {
     setPlayers(players.map((p, i) => (i === index ? { ...p, ...data } : p)));
   }
@@ -144,16 +157,20 @@ function SetupForm({
       report((e as Error).message);
     }
   }
-  function start() {
+  async function start() {
+    if (starting) return;
+    setStarting(true);
+    setError('');
     try {
       const game = createGame({
         title: title.trim() || '게임 ' + new Date().toLocaleDateString('ko-KR'),
         players: players.map((p) => ({ ...p, name: p.name.trim() })),
         ...cleanRules(),
       });
-      save(game);
+      await startGame(game, cover);
       router.replace({ pathname: '/play', params: { id: game.id } });
     } catch (e) {
+      setStarting(false);
       setError((e as Error).message);
     }
   }
@@ -168,6 +185,7 @@ function SetupForm({
               tone="soft"
               icon="list"
               label="목록"
+              disabled={starting}
               onPress={() => router.replace('/setup')}
             />
           }
@@ -180,6 +198,7 @@ function SetupForm({
           <Row>
             <Btn
               label="룰 저장"
+              disabled={starting}
               icon="copy"
               tone="soft"
               onPress={() => {
@@ -188,7 +207,8 @@ function SetupForm({
               }}
             />
             <Btn
-              label="게임 시작"
+              label={starting ? '저장 중…' : '게임 시작'}
+              disabled={starting}
               onPress={start}
               icon="next"
               style={{ flex: 1 }}
@@ -206,6 +226,7 @@ function SetupForm({
           value={title}
           onChangeText={setTitle}
         />
+        <CoverPicker asset={cover} change={setCover} disabled={starting} />
         {!original && !saved && (
           <Hint>
             {initial === 0
@@ -262,7 +283,8 @@ function SetupForm({
         <T bold size={17}>
           자산 설정
         </T>
-        <Row>
+        <Hint>자원 이름 앞의 웃는 얼굴을 눌러 이모지를 고르세요.</Hint>
+        <Row style={{ gap: 6 }}>
           <T bold style={{ flex: 1 }}>
             자원 이름
           </T>
@@ -272,33 +294,18 @@ function SetupForm({
           <View style={{ width: 40 }} />
         </Row>
         {resources.map((r, i) => (
-          <Row key={i}>
-            <Field
-              placeholder="자원 이름"
-              value={r.name}
-              maxLength={16}
-              style={{ flex: 1 }}
-              onChangeText={(name) =>
-                update({
-                  ...rules,
-                  resources: resources.map((v, j) =>
-                    j === i ? { ...v, name } : v,
-                  ),
-                })
-              }
-            />
+          <ResourceInput
+            key={i}
+            name={r.name}
+            emoji={r.emoji}
+            onName={(name) => editResource(i, { name })}
+            onEmoji={(emoji) => editResource(i, { emoji })}
+          >
             <Amount
-              label={r.name + ' 시작 수량'}
+              label={resourceLabel(r) + ' 시작 수량'}
               value={r.initial}
-              style={{ width: '36%', minWidth: 104 }}
-              change={(initial) =>
-                update({
-                  ...rules,
-                  resources: resources.map((v, j) =>
-                    j === i ? { ...v, initial } : v,
-                  ),
-                })
-              }
+              style={{ width: '36%', minWidth: 104, paddingHorizontal: 7 }}
+              change={(initial) => editResource(i, { initial })}
             />
             {resources.length === 1 ? (
               <View style={{ width: 40 }} />
@@ -315,7 +322,7 @@ function SetupForm({
                 }
               />
             )}
-          </Row>
+          </ResourceInput>
         ))}
         <Btn
           tone="soft"
@@ -399,7 +406,7 @@ function SetupForm({
             <Hint>
               사용 중인 게임판에 맞춰 구매가와 통행료를 수정할 수 있습니다. 첫
               소유물({kinds[0] || '미정'})을 토지로 사용하고{' '}
-              {resources[0].name || '첫 자원'}으로 결제합니다.
+              {resourceLabel(resources[0]) || '첫 자원'}으로 결제합니다.
             </Hint>
             <Btn
               label="땅과 가격 설정"
@@ -425,15 +432,18 @@ function SetupForm({
           순위 기준
         </T>
         <Chips
-          options={[...resources.map((r) => r.name || '새 자원'), '총자산']}
+          options={[
+            ...resources.map((r) => resourceLabel(r) || '새 자원'),
+            '총자산',
+          ]}
           selected={rank === -1 ? resources.length : rank}
           onChange={(i) =>
             update({ ...rules, rank: i === resources.length ? -1 : i })
           }
         />
         <Hint>
-          총자산은 첫 자원({resources[0].name || '미정'})의 잔액과 소유물 가치를
-          합산합니다. 매각과 이용료도 첫 자원으로 정산합니다.
+          총자산은 첫 자원({resourceLabel(resources[0]) || '미정'})의 잔액과
+          소유물 가치를 합산합니다. 매각과 이용료도 첫 자원으로 정산합니다.
         </Hint>
       </Card>
       <Card>
@@ -464,7 +474,7 @@ function SetupForm({
           />
           <Hint>
             인원수와 자산, 순위 기준, 가격표, 규칙 메모를 이 기기에 저장합니다.
-            플레이어 이름과 진행 기록은 제외합니다.
+            플레이어 이름과 기본 사진, 진행 기록은 제외합니다.
           </Hint>
           <ErrorText message={ruleError} />
           {record && (

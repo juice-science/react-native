@@ -1,5 +1,7 @@
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 const paths = {
+  photo:
+    'M3 4h18v16H3zM3 16l6-6 6 6 2-2 4 4M17 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   close: 'M6 6l12 12M6 18L18 6',

@@ -325,7 +325,12 @@ export function Screen({
   children,
   header,
   footer,
-}: Container & { header?: ReactNode; footer?: ReactNode }) {
+  scrollable = true,
+}: Container & {
+  header?: ReactNode;
+  footer?: ReactNode;
+  scrollable?: boolean;
+}) {
   const c = useColors();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -338,17 +343,21 @@ export function Screen({
             {header}
           </View>
         )}
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            paddingBottom: 32,
-            gap: 16,
-            paddingTop: 6,
-          }}
-        >
-          {children}
-        </ScrollView>
+        {scrollable ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: 18,
+              paddingBottom: 32,
+              gap: 16,
+              paddingTop: 6,
+            }}
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          children
+        )}
         {footer && (
           <View
             style={{

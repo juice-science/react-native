@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { router } from 'expo-router';
-import { presets, rankName } from '@/game/model';
+import { presets, rankName, resourceLabel } from '@/game/model';
 import { useLibrary } from '@/game/store';
 import {
   codeLimit,
@@ -114,7 +114,7 @@ export function GameCatalog({ home = false }: { home?: boolean }) {
       <View style={{ gap: 10 }}>
         <Row>
           <T size={19} bold style={{ flex: 1 }}>
-            보드게임 목록
+            {home ? '기본 게임' : '보드게임 목록'}
           </T>
           <Btn
             small
@@ -191,7 +191,7 @@ function ImportRules({
           <Hint>{summary(preview)}</Hint>
           <T>
             {preview.rules.resources
-              .map((r) => r.name + ' ' + r.initial)
+              .map((r) => resourceLabel(r) + ' ' + r.initial)
               .join(' · ')}
           </T>
           {preview.rules.kinds.length > 0 && (

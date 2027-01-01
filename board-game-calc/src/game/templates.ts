@@ -25,9 +25,10 @@ export function templateData({
     return s.trim();
   };
   const clean: Rules = {
-    resources: resources.map(({ name, initial }) => ({
+    resources: resources.map(({ name, initial, emoji }) => ({
       name: nameOf(name, 16),
       initial,
+      ...(emoji !== undefined && { emoji }),
     })),
     kinds: kinds.map((name) => nameOf(name, 16)),
     rank,

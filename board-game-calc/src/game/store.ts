@@ -1,7 +1,9 @@
 import { create } from 'zustand';
-import { type Game, decode, encode, uid } from './model';
+import { type Game, type GamePhoto, decode, encode, uid } from './model';
 import { type SavedTemplate, type Template, templateData } from './templates';
 import { disk } from './storage';
+import { photoFiles } from './photo-files';
+import type { ImagePickerAsset } from 'expo-image-picker';
 
 const prefix = 'boardnote.v1.';
 const rulePrefix = 'boardnote.rules.v1.';
@@ -14,7 +16,10 @@ type Library = {
   removeTemplate: (id: string) => void;
   load: () => void;
   save: (game: Game) => void;
-  remove: (id: string) => void;
+  startGame: (game: Game, cover?: ImagePickerAsset) => Promise<void>;
+  addPhotos: (id: string, assets: ImagePickerAsset[]) => Promise<void>;
+  removePhoto: (id: string, photoId: string) => Promise<void>;
+  remove: (id: string) => Promise<void>;
 };
 function persist(write: () => void) {
   try {
@@ -25,7 +30,37 @@ function persist(write: () => void) {
     );
   }
 }
-export const useLibrary = create<Library>((set) => ({
+// Commit photo references only after all copies have succeeded.
+async function storePhotos(
+  turn: number,
+  assets: ImagePickerAsset[],
+  commit: (photos: GamePhoto[]) => void,
+) {
+  const time = Date.now();
+  const photos = assets.map(() => ({ id: uid(), turn, time }));
+  try {
+    for (const [i, photo] of photos.entries()) {
+      await photoFiles.put(photo.id, assets[i]);
+    }
+    commit(photos.reverse());
+  } catch {
+    await photoFiles.remove(photos.map((p) => p.id)).catch(() => {});
+    throw Error(
+      '사진을 저장하지 못했습니다. 사진 형식과 기기 저장 공간을 확인해 주세요.',
+    );
+  }
+}
+async function deletePhotos(ids: string[]) {
+  if (!ids.length) return;
+  try {
+    await photoFiles.remove(ids);
+  } catch {
+    throw Error(
+      '기록은 삭제했지만 기기에서 일부 사진 파일을 지우지 못했습니다.',
+    );
+  }
+}
+export const useLibrary = create<Library>((set, get) => ({
   ready: false,
   error: '',
   games: [],
@@ -83,8 +118,40 @@ export const useLibrary = create<Library>((set) => ({
       games: [game, ...state.games.filter((g) => g.id !== game.id)],
     }));
   },
-  remove: (id) => {
+  startGame: async (game, cover) => {
+    if (!cover) return get().save(game);
+    await storePhotos(game.turn, [cover], ([photo]) => {
+      get().save({ ...game, photos: [{ ...photo, cover: true }] });
+    });
+  },
+  addPhotos: async (id, assets) => {
+    const game = get().games.find((g) => g.id === id);
+    if (!game || !assets.length) return;
+    await storePhotos(game.turn, assets, (photos) => {
+      // The user may have advanced a turn or deleted the game during a copy.
+      const latest = get().games.find((g) => g.id === id);
+      if (!latest) throw Error();
+      get().save({
+        ...latest,
+        updated: Date.now(),
+        photos: [...photos, ...latest.photos],
+      });
+    });
+  },
+  removePhoto: async (id, photoId) => {
+    const game = get().games.find((g) => g.id === id);
+    if (!game?.photos.some((p) => p.id === photoId)) return;
+    get().save({
+      ...game,
+      updated: Date.now(),
+      photos: game.photos.filter((p) => p.id !== photoId),
+    });
+    await deletePhotos([photoId]);
+  },
+  remove: async (id) => {
+    const game = get().games.find((g) => g.id === id);
     persist(() => disk.remove(prefix + id));
     set((state) => ({ games: state.games.filter((g) => g.id !== id) }));
+    if (game) await deletePhotos(game.photos.map((p) => p.id));
   },
 }));

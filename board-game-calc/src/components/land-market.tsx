@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
   current,
+  resourceLabel,
   fmt,
   currentLocation,
   plotFee,
@@ -72,7 +73,7 @@ export function LandMarket({
                 : '소유자 없음'}
             </T>
             <T bold size={14}>
-              {g.resources[0].name} {fmt(g.balances[p][0])}
+              {resourceLabel(g.resources[0])} {fmt(g.balances[p][0])}
             </T>
           </Row>
           {plot && !mine && (
@@ -224,7 +225,7 @@ export function BuildingPicker({
         onChange={select}
       />
       <T bold>
-        {g.players[current(g)].name} · {g.resources[0].name}{' '}
+        {g.players[current(g)].name} · {resourceLabel(g.resources[0])}{' '}
         {fmt(g.balances[current(g)][0])}
       </T>
       <PriceGrid g={g} {...site} buy={buy} buildingsOnly />
@@ -273,7 +274,7 @@ export function ConfirmRent({
         )}
       <Row>
         <T bold style={{ flex: 1 }}>
-          이용료 · {g.resources[0].name}
+          이용료 · {resourceLabel(g.resources[0])}
         </T>
         <Amount
           label="지불할 이용료"
@@ -329,7 +330,8 @@ export function FundPayment({
         onChange={choose}
       />
       <T>
-        {g.players[payer].name} · 보유 {g.resources[0].name} {fmt(balance)}
+        {g.players[payer].name} · 보유 {resourceLabel(g.resources[0])}{' '}
+        {fmt(balance)}
       </T>
       <Amount label="기금 납부액" value={amount} change={setAmount} />
       <T bold>
@@ -417,7 +419,7 @@ export function ConfirmPurchase({
         {landLabel(land.name)} · {g.kinds[kind]} 구매할까요?
       </T>
       <Hint>
-        {g.players[p].name} · {g.resources[0].name} 기준
+        {g.players[p].name} · {resourceLabel(g.resources[0])} 기준
       </Hint>
       <Card style={{ backgroundColor: c.field, gap: 8 }}>
         <Row>

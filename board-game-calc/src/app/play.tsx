@@ -7,6 +7,7 @@ import {
   current,
   fmt,
   rankName,
+  resourceLabel,
   round,
   score,
   undo,
@@ -31,6 +32,7 @@ import {
   ConfirmRent,
 } from '@/components/land-market';
 import { LandPrices } from '@/components/land-prices';
+import { GamePhotos, LatestPhoto } from '@/components/game-photos';
 import { historyLabel, itemLabel, landLabel } from '@/components/land-label';
 import { Icon } from '@/components/art';
 import {
@@ -205,22 +207,30 @@ function Table({ g }: { g: Game }) {
           </T>
         </Row>
         <Row>
-          {g.ended && <Icon name="trophy" color="#FFDC69" size={26} />}
-          <T size={24} color="white" bold style={{ flex: 1 }}>
-            {g.ended ? '게임 결과' : g.players[active].name + ' 차례'}
-          </T>
+          <View style={{ flex: 1, gap: 10 }}>
+            <Row>
+              {g.ended && <Icon name="trophy" color="#FFDC69" size={26} />}
+              <T size={24} color="white" bold style={{ flex: 1 }}>
+                {g.ended ? '게임 결과' : g.players[active].name + ' 차례'}
+              </T>
+            </Row>
+            <T size={14} color="#F2EEFF">
+              {g.ended
+                ? rankName(g) + ' 기준 순위'
+                : '다음 차례 · ' + g.players[next].name}
+            </T>
+          </View>
+          {g.photos[0] && (
+            <LatestPhoto key={g.photos[0].id} g={g} photo={g.photos[0]} />
+          )}
         </Row>
-        <T size={14} color="#F2EEFF">
-          {g.ended
-            ? rankName(g) + ' 기준 순위'
-            : '다음 차례 · ' + g.players[next].name}
-        </T>
       </View>
       <Row style={{ gap: 4 }}>
         {[
           g.ended ? '순위' : '플레이어',
           '소유물 ' + g.items.length,
           '기록',
+          g.photos.length ? '사진 ' + g.photos.length : '사진',
         ].map((label, i) => (
           <Pressable
             accessibilityRole="tab"
@@ -308,7 +318,7 @@ function Table({ g }: { g: Game }) {
                     }}
                   >
                     <T size={14} color={c.sub}>
-                      {r.name}{' '}
+                      {resourceLabel(r)}{' '}
                       <T bold size={14}>
                         {fmt(g.balances[p][i])}
                       </T>
@@ -420,8 +430,8 @@ function Table({ g }: { g: Game }) {
                             {item.kind} · {itemLabel(g, item)}
                           </T>
                           <Hint>
-                            {g.resources[0].name} 기준 · 가치 {fmt(item.value)}{' '}
-                            · 이용료 {fmt(item.fee)}
+                            {resourceLabel(g.resources[0])} 기준 · 가치{' '}
+                            {fmt(item.value)} · 이용료 {fmt(item.fee)}
                           </Hint>
                         </View>
                         {!g.ended && (
@@ -447,7 +457,8 @@ function Table({ g }: { g: Game }) {
           })}
         </>
       )}
-      {tab !== 2 && !g.ended && (
+      {tab === 3 && <GamePhotos g={g} />}
+      {tab < 2 && !g.ended && (
         <Btn
           tone="soft"
           icon="plus"

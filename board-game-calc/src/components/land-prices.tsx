@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { type Land, type Rules } from '@/game/model';
+import { type Land, type Rules, resourceLabel } from '@/game/model';
 import { LandFlag, landLabel } from './land-label';
 import { Amount, Btn, Chips, ErrorText, Field, Hint, Row, T } from './ui';
 
@@ -37,7 +37,7 @@ export function LandPrices({
       <>
         <Hint>
           땅을 선택해 구매가와 통행료를 설정하세요. 결제 자원은{' '}
-          {resources[0].name}입니다.
+          {resourceLabel(resources[0])}입니다.
         </Hint>
         <Btn
           label="땅 추가"
@@ -66,7 +66,7 @@ export function LandPrices({
           onPress={() => select(undefined)}
         />
         <T bold style={{ flex: 1 }}>
-          {lands[index] ? '가격 수정' : '새 땅'} · {resources[0].name}
+          {lands[index] ? '가격 수정' : '새 땅'} · {resourceLabel(resources[0])}
         </T>
       </Row>
       {remove || !lands[index] ? (

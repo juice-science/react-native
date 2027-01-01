@@ -1,5 +1,8 @@
 export type Player = { name: string; color: string };
-export type Resource = { name: string; initial: number };
+export type Resource = { name: string; initial: number; emoji?: string };
+export function resourceLabel({ name, emoji }: Resource) {
+  return emoji ? emoji + ' ' + name : name;
+}
 // Prices follow kinds in order. The first kind is the plot, null omits a building.
 export type Land = {
   name: string;
@@ -57,6 +60,12 @@ export type Action =
   | { type: 'edit'; id: string; name: string; fee: number; value: number }
   | { type: 'sell'; id: string; amount: number; buyer?: number };
 type Entry = { action: Action; time: number; label: string };
+export type GamePhoto = {
+  id: string;
+  turn: number;
+  time: number;
+  cover?: true;
+};
 export type Game = Setup & {
   id: string;
   updated: number;
@@ -68,6 +77,7 @@ export type Game = Setup & {
   items: Item[];
   ended: boolean;
   history: Entry[];
+  photos: GamePhoto[];
 };
 export const colors = [
   '#7055E9',
@@ -228,7 +238,7 @@ export const score = (g: Game, i: number) =>
       )
     : g.balances[i][g.rank];
 export const rankName = (g: Rules) =>
-  g.rank === -1 ? '총자산' : g.resources[g.rank].name;
+  g.rank === -1 ? '총자산' : resourceLabel(g.resources[g.rank]);
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
@@ -339,6 +349,14 @@ export function plotFee(g: Game, plot: Item) {
 export function isPlot(g: Game, item: Item) {
   return g.lands?.some((land) => matchesPlot(g, item, land));
 }
+function validateResource({ initial, emoji }: Resource) {
+  quantity(initial);
+  check(
+    emoji === undefined ||
+      (typeof emoji === 'string' && emoji.length <= 24 && /^\S+$/.test(emoji)),
+    '자원 이모지를 확인해 주세요.',
+  );
+}
 export function validateRules({ resources, rank, kinds, lands }: Rules) {
   check(resources.length, '수량으로 관리할 자원을 하나 이상 추가해 주세요.');
   check(
@@ -346,7 +364,7 @@ export function validateRules({ resources, rank, kinds, lands }: Rules) {
     '순위 기준을 선택해 주세요.',
   );
   unique([...resources.map((r) => r.name), ...kinds]);
-  resources.forEach((r) => quantity(r.initial));
+  resources.forEach(validateResource);
   validateLands(lands ?? [], kinds);
 }
 export function createGame(
@@ -371,6 +389,7 @@ export function createGame(
     items: [],
     ended: false,
     history: [],
+    photos: [],
   };
 }
 export function applyAction(
@@ -390,7 +409,7 @@ function transact(game: Game, action: Action, time: number) {
     balances: game.balances.map((row) => [...row]),
   };
   const player = (i: number) => g.players[i].name;
-  const res = (i: number) => g.resources[i].name;
+  const res = (i: number) => resourceLabel(g.resources[i]);
   function add(p: number, r: number, n: number) {
     const next = g.balances[p][r] + n;
     check(
@@ -585,10 +604,11 @@ function transact(game: Game, action: Action, time: number) {
       if (action.type === 'resource') {
         const r = action.resource;
         unique([...names, r.name]);
-        quantity(r.initial);
+        validateResource(r);
         g.resources = [...g.resources, r];
         g.balances.forEach((row) => row.push(r.initial));
-        label = '자원 추가 · ' + r.name + ' (각 ' + fmt(r.initial) + ')';
+        label =
+          '자원 추가 · ' + resourceLabel(r) + ' (각 ' + fmt(r.initial) + ')';
       } else {
         unique([...names, action.name]);
         g.kinds = [...g.kinds, action.name];
@@ -714,25 +734,39 @@ function transact(game: Game, action: Action, time: number) {
   g.players.forEach((_, i) => quantity(score(g, i)));
   return { next: g, entry: { action, time, label } };
 }
-// Reuse the same transaction checks on replay. Only the original setup and actions need storage.
+// Keep photo references outside the turn history so undo preserves the album.
 export function encode(g: Game) {
   return JSON.stringify({
     setup: g.setup,
     id: g.id,
     updated: g.updated,
+    photos: g.photos,
     events: g.history.map(({ action, time }) => ({ action, time })),
   });
 }
 export function decode(json: string): Game {
-  const { setup, id, updated, events } = JSON.parse(json);
+  const { setup, id, updated, events, photos = [] } = JSON.parse(json);
   let game = createGame(setup, id, updated);
   check(Array.isArray(events), '잘못된 기록입니다.');
+  check(
+    Array.isArray(photos) &&
+      photos.every(
+        (p) =>
+          typeof p?.id === 'string' &&
+          /^[a-z0-9-]+$/i.test(p.id) &&
+          (p.cover === undefined || p.cover === true) &&
+          Number.isSafeInteger(p.turn) &&
+          p.turn >= 0 &&
+          Number.isFinite(p.time),
+      ),
+    '사진 기록을 읽지 못했습니다.',
+  );
   for (const { action, time } of events) {
     const { next, entry } = transact(game, action, time);
     game = next;
     game.history.push(entry);
   }
-  return { ...game, updated };
+  return { ...game, updated, photos };
 }
 export function undo(g: Game) {
   check(g.history.length, '취소할 기록이 없어요.');

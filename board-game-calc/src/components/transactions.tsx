@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { itemLabel } from './land-label';
+import { ResourceInput } from './resource-input';
 import { Amount, Btn, Chips, Field, Hint, Row, T, Tool, useColors } from './ui';
 import {
   type Action,
+  resourceLabel,
   type Game,
   type Item,
   fmt,
@@ -134,7 +136,7 @@ export function Adjust({
     g.resources.map(() => (acquire ? -0 : 0)),
   );
   const roots = g.items.filter((i) => i.owner === p && !i.parent);
-  const currency = g.resources[0].name;
+  const currency = resourceLabel(g.resources[0]);
   const cost = Math.max(0, -changes[0]);
   function submit() {
     const item = acquire
@@ -186,7 +188,7 @@ export function Adjust({
       {g.resources.map((r, i) => (
         <ChangeField
           key={i}
-          name={r.name}
+          name={resourceLabel(r)}
           balance={g.balances[p][i]}
           delta={changes[i]}
           large={r.initial >= 10000 || g.balances[p][i] >= 10000}
@@ -258,7 +260,7 @@ export function Send({
         onChange={select}
       />
       <Chips
-        options={g.resources.map((v) => v.name)}
+        options={g.resources.map(resourceLabel)}
         selected={resource}
         onChange={(i) => {
           choose(i);
@@ -269,7 +271,7 @@ export function Send({
         {g.players[from].name} → {g.players[to].name}
       </T>
       <Hint>
-        보낼 수 있는 {g.resources[resource].name} · {fmt(available)}
+        보낼 수 있는 {resourceLabel(g.resources[resource])} · {fmt(available)}
       </Hint>
       <Amount label="보낼 수량" value={amount} change={setAmount} />
       {available >= 10000 && <QuickAmounts value={amount} set={setAmount} />}
@@ -321,9 +323,9 @@ export function Edit({ g, commit, item }: { item: Item } & Props) {
             />
           )}
           <Hint>가치와 이용료를 수정해도 현재 잔액은 바뀌지 않습니다.</Hint>
-          <T>자산 가치 · {g.resources[0].name}</T>
+          <T>자산 가치 · {resourceLabel(g.resources[0])}</T>
           <Amount label="가치" value={value} change={setValue} />
-          <T>이용료 · {g.resources[0].name}</T>
+          <T>이용료 · {resourceLabel(g.resources[0])}</T>
           <Amount label="이용료" value={fee} change={setFee} />
           <Btn
             label="저장"
@@ -356,7 +358,7 @@ export function Edit({ g, commit, item }: { item: Item } & Props) {
               {mode === 1 ? '매각' : '양도'}됩니다.
             </T>
           )}
-          <T>받을 {g.resources[0].name} 수량</T>
+          <T>받을 {resourceLabel(g.resources[0])} 수량</T>
           <Amount label="받을 수량" value={amount} change={setAmount} />
           <Hint>
             {mode === 1
@@ -390,6 +392,7 @@ export function AddType({
 }) {
   const [kind, select] = useState(kindOnly ? 1 : 0);
   const [name, setName] = useState('');
+  const [emoji, setEmoji] = useState<string>();
   const [initial, setInitial] = useState(0);
   return (
     <>
@@ -398,21 +401,29 @@ export function AddType({
         selected={kind}
         onChange={select}
       />
-      <Field
-        placeholder={kind ? '예시 · 토지, 카드' : '예시 · 보석, 현금'}
-        maxLength={16}
-        value={name}
-        onChangeText={setName}
-      />
       {kind === 0 ? (
         <>
+          <ResourceInput
+            name={name}
+            emoji={emoji}
+            onName={setName}
+            onEmoji={setEmoji}
+          />
           <T>모든 플레이어에게 지급할 수량</T>
           <Amount label="시작 수량" value={initial} change={setInitial} />
         </>
       ) : (
-        <Hint>
-          종류를 추가한 뒤 플레이어의 ‘획득’에서 이름과 비용을 기록하세요.
-        </Hint>
+        <>
+          <Field
+            placeholder="예시 · 토지, 카드"
+            maxLength={16}
+            value={name}
+            onChangeText={setName}
+          />
+          <Hint>
+            종류를 추가한 뒤 플레이어의 ‘획득’에서 이름과 비용을 기록하세요.
+          </Hint>
+        </>
       )}
       <Btn
         label="추가하기"
@@ -420,7 +431,14 @@ export function AddType({
           commit(
             kind
               ? { type: 'kind', name: name.trim() }
-              : { type: 'resource', resource: { name: name.trim(), initial } },
+              : {
+                  type: 'resource',
+                  resource: {
+                    name: name.trim(),
+                    initial,
+                    ...(emoji && { emoji }),
+                  },
+                },
           )
         }
       />
